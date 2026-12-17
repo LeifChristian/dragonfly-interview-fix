@@ -1,3 +1,4 @@
+*.sqlite*
 # Node / Vite outputs
 node_modules/
 dist/

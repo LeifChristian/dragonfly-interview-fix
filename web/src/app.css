@@ -1,0 +1,59 @@
+:root { font: 15px 'Avenir Next', Avenir, 'Segoe UI', sans-serif; color: #141414; background: #fafafa }
+* { box-sizing: border-box }
+body { margin: 0 }
+header { background: #141414; color: white; border-bottom: 4px solid #ec2024 }
+header div, main { max-width: 1160px; margin: auto; padding: 0 24px }
+header div, .title, .heading, .filters, .row, .metrics div { display: flex; align-items: center; gap: 12px }
+header div { padding-block: 17px; gap: 24px }
+header strong { font-size: 20px; letter-spacing: -.6px }
+header strong span { color: #d5ee73 }
+header b, em { margin-left: auto; background: #ffebec; color: #81161c; padding: 4px 9px; border-radius: 4px; font: bold 12px 'Segoe UI', sans-serif }
+.title, .heading { justify-content: space-between }
+.title { margin-top: 30px }
+h1 { font-size: 40px; letter-spacing: -1.5px; margin: 5px 0 0; line-height: 1.1 }
+h2 { font-size: 22px; margin: 6px 0 12px }
+small { font-size: 11px; font-weight: 700; color: #5c5c60; letter-spacing: .6px }
+p, dt { color: #55555a; margin: 8px 0 16px; font-size: 14px }
+button, input, select { font: inherit; color: inherit; background: white; border: 1px solid #bec4c1; border-radius: 4px; padding: 10px 12px; cursor: pointer }
+input { flex: 1; min-width: 0; cursor: text }
+button:hover { background: #eee }
+button:disabled { opacity: .6; cursor: wait }
+.metrics { display: grid; grid-template-columns: repeat(5,1fr); background: #eeeeef; border-block: 2px solid #252525  }
+.metrics div { padding: 16px; font-weight: 600; border-right: 1px solid #ddd }
+.metrics b { font-size: 27px; margin-left: auto }
+.grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 32px; margin: 26px 0 }
+.grid > * { min-width: 0 }
+.list { position: relative; margin-top: 14px; overflow: auto; max-height: 560px; border-top: 1px solid #bbb }
+.row { width: 100%; text-align: left; border: 0; border-bottom: 1px solid #ddd; border-radius: 0; padding: 14px }
+.row small { display: block; font-size: 13px; font-weight: 400; letter-spacing: 0; margin-top: 3px }
+.row[aria-pressed=true] { background: #fff3f3; box-shadow: inset 4px 0 #ec2024 }
+.row:focus-visible { outline-offset: -3px }
+.avatar { background: #e5e5e7; padding: 9px; font-weight: bold }
+.row:not([aria-pressed=true]) em { color: #414147; background: #eeeef0 }
+aside, article { border-top: 2px solid #55555a; padding: 20px 0 }
+aside { background: #f2f2f3; padding: 20px }
+article { margin-top: 20px }
+dl { display: grid; grid-template-columns: 1fr 1fr }
+dt, dd { margin: 0; border-bottom: 1px solid #d5d5d7; padding: 7px 0 }
+dd { text-align: right; font-weight: 600 }
+.primary { width: 100%; background: #ce1821; color: white; border: 0; font-weight: bold; padding: 13px }
+.primary:hover { background: #aa1520 }
+summary { cursor: pointer; margin-top: 14px; font-size: 13px }
+[role=alert] { border-left: 3px solid #a7502b; background: #fff4ea; padding: 10px }
+[role=status] { color: #185535; font-weight: bold }
+@media(max-width: 820px) {
+  .grid { grid-template-columns: 1fr; gap: 16px }
+  .metrics { grid-template-columns: 1fr 1fr; font-size: 13px }
+  .metrics div { padding: 6px 10px }
+  .metrics div:last-child { grid-column: span 2 }
+  .metrics b { font-size: 19px }
+  main, header div { padding-inline: 14px }
+  header div > span, .avatar { display: none }
+  h1 { font-size: 29px }
+  .title { margin-top: 18px }
+  .title button { white-space: nowrap }
+  .row { padding: 10px; gap: 5px }
+  .list { max-height: 230px }
+  .filters { gap: 6px; font-size: 13px }
+  .filters > * { padding-inline: 6px }
+}

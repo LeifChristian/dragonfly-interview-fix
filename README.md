@@ -1,18 +1,84 @@
 # DragonFly Assignment Desk
 
+Search the schedule, inspect an official's commitments and advance an
+assignment one stage at a time. The desk remembers changes between runs.
+
+[Run locally](#1-install-dependencies) | [Assignment flow](#assignment-flow) |
+[Postman collection](docs/desk.postman_collection.json) | [API walkthrough](#api-walkthrough)
+
+## Assignment flow
+
+An official can receive multiple offers. Accepting one reserves a three-hour
+block. Starts **less than three hours apart** conflict in either direction.
+Exactly three hours apart is allowed. Later stages keep that commitment.
+
+```mermaid
+flowchart TD
+  A[Select an assignment] --> B[POST advance with expected stage]
+  B --> C[BEGIN IMMEDIATE and read current schedule]
+  C --> D{Valid next step?}
+  D -->|Missing, stale or closed| E[Return error without changing history]
+  D -->|Accept offer| F{Overlapping commitment?}
+  F -->|Yes| G[409 Conflict - refresh schedule]
+  F -->|No| H[Append stage and insert outbox event]
+  D -->|Later stage| H
+  H -->|Write failure| I[Roll back both changes]
+  H -->|Commit| J[Committed assignment and pending UUID]
+  J --> K[Attempt local mock delivery]
+  K --> L{Receipt saved or already present?}
+  L -->|Yes| M[Mark delivered]
+  L -->|Failure| N[Keep pending]
+  M -->|Acknowledgement lost| N
+  N -->|Restart, next success or timer| K
+  J --> O[204 even if delivery deferred]
+  O --> P[Reload schedule, counts and fill rate]
+```
+
+## API walkthrough
+
+[Download the Postman v2.1 collection](docs/desk.postman_collection.json)
+using GitHub's **Download raw file** button. Import the JSON into Postman.
+Run the collection in order once against an **isolated desk**. It changes
+one assignment all the way to Paid. After npm ci, this command starts an
+in-memory API on a separate port from the normal desk.
+
+```sh
+node --import tsx --input-type=module -e "process.env.DESK_DB=':memory:'; process.env.PORT='5073'; await import('./api/src/server.ts')"
+```
+
+Set the collection variable **baseUrl** to **http://127.0.0.1:5073** for
+that session. Stop and restart the disposable API before repeating.
+The default baseUrl is http://127.0.0.1:5072 for a fresh standard server.
+
+| Request | What to check |
+| --- | --- |
+| GET /api/schedule | Find two Offered rows for one official on overlapping games. |
+| GET /api/games/:id | Check the selected game and crew assignments. |
+| GET /api/dashboard | Capture open counts before advancing and compare afterward. |
+| POST /api/assignments/:id/advance | Send no body. A stale X-Expected-Stage and a schedule conflict both return 409 with distinct messages. |
+| GET /api/assignments/:id | Check that the blocked offer stayed Offered and the first history contains Offered, Accepted, Confirmed, Worked and Paid exactly once. |
+| GET /api/fill-rate | Inspect 14 daily buckets and the comparison of acceptance and offer volumes. |
+
+The original seed pairs **assignmentId** assignment-114 on **gameId**
+game-039 with **conflictId** assignment-200. The runner sets **beforeOffered**
+from the dashboard. For a custom seed, choose two overlapping open offers
+with no existing conflict and set the three ID variables accordingly.
+Mock receipts and retries are internal. Run npm test for rollback and
+recovery checks. See [storage and mock delivery](#storage-and-mock-delivery).
+
 ## Interview documents
 
 Read these before you start:
 
 - [INTERVIEW_RULES.md](INTERVIEW_RULES.md) — workflow, time-box, and setup notes
-- [PROCESS.md](PROCESS.md) — short write-up template to complete after the session
+- [PROCESS.md](PROCESS.md) — implementation and verification notes
 - [RUBRIC_OVERVIEW.md](RUBRIC_OVERVIEW.md) — what the proctor observes
 
-## What you're building
+## Original interview brief
 
 This starter is a small assignment desk for high school athletic
 officials. It includes a Fastify API, a React + TypeScript dashboard, and
-a seeded in-memory dataset of 70 games and about 200 officiating
+a seeded SQLite dataset of 70 games and about 200 officiating
 assignments across three local associations.
 
 Your job is to extend it so an assigner can advance an assignment to its
@@ -62,9 +128,9 @@ Please keep your implementation tight and focused.
 
 ## What the starter provides
 
-- **Fastify API** in `api/` with an in-memory repository (no database to install)
+- **Fastify API** in `api/` with built-in SQLite (no database to install)
 - **React + TypeScript** dashboard in `web/`
-- **70 games and about 200 assignments** in `data/schedule.seed.json`, loaded when the API starts
+- **70 games and about 200 assignments** in `data/schedule.seed.json`, loaded on first use
 - Existing dashboard and fill-rate endpoints
 - Two starter tests in `api/src/__tests__/stage.test.ts`
 
@@ -74,7 +140,7 @@ Please keep your implementation tight and focused.
 
 ### Prerequisites
 
-- Node.js 22 or later
+- Node.js 24 recommended (minimum 22.13 with node:sqlite)
 
 No database installation is required.
 
@@ -102,17 +168,39 @@ npm run dev:api
 npm run dev:web
 ```
 
-The API seeds itself from `data/schedule.seed.json` on startup. You do not
-need to run a seed script.
+The server initializes data/desk.sqlite once from data/schedule.seed.json.
+Set DESK_DB to another local file to start a fresh independent desk or to
+share a file between API processes on the same host. Set PORT per process.
+SEED_PATH selects a seed for a new file only. Existing files keep their
+schedule and history across restarts. The sample season is dated. Empty
+recent windows are normal. To refresh dates, run npm run seed (overwrites
+the tracked seed) and start with a new DESK_DB path.
 
-The included schedule is a dated snapshot. Empty recent windows are expected
-outside that season. To refresh demo data locally, run npm run seed before
-starting the API (overwrites the tracked schedule).
+Search by official, school, sport or assignment ID. Choose a row, review
+the official and history, then advance. The client sends X-Expected-Stage
+to reject stale clicks and refreshes after a write or conflict. Use Refresh
+to see other sessions. GET /api/schedule includes closed assignments.
+Future-dated history blocks an advance until the clock catches up.
+
+### Storage and mock delivery
+
+BEGIN IMMEDIATE obtains the SQLite writer lock before reading the schedule.
+One commit persists the updated assignment with its appended history and
+an outbox record keyed by a UUID. The local mock inserts that UUID and
+payload into mock_receipts before marking delivery complete. Replaying
+after a lost acknowledgement has no additional effect. Pending rows retry
+on startup, after successful advances and every 15 seconds. No notification
+leaves the machine. This deduplicates delivery, not arbitrary repeated
+requests without the expected-stage header.
+
+This single-host exercise keeps season-sized JSON snapshots, rewrites the
+assignment snapshot per transition and retains receipts. SQLite operations
+are synchronous with a five-second lock timeout. No multi-host coordination,
+authentication, retention policy or external messaging is provided.
 
 POST /api/assignments/:id/advance with no body advances one step. A target
 stage or a transition past Paid returns 400, a missing ID 404, and a
-scheduling conflict 409. Success returns 204. Reload the dashboard after
-a change. Paid closes an assignment but still counts toward staffing.
+scheduling conflict 409. Success returns 204. Refresh after direct API calls. Paid closes an assignment but still counts toward staffing.
 Upcoming games start in the half-open interval [now, now + 168 hours).
 
 Fill rate counts Offered and Accepted events independently over today

@@ -1,7 +1,7 @@
 import { currentStage } from '../domain/assignment.js';
 import { isCommitted, STAGES, TERMINAL_STAGE } from '../domain/stage.js';
 import { type Clock } from './clock.js';
-import type { AssignmentRepository, GameRepository } from './ports.js';
+import type { Desk } from '../infrastructure/desk.js';
 
 /** How far ahead the desk looks for games that still need a crew. */
 const HORIZON_DAYS = 7;
@@ -19,14 +19,13 @@ export interface DashboardDto {
  */
 export class DashboardService {
   constructor(
-    private readonly assignments: AssignmentRepository,
-    private readonly games: GameRepository,
+    private readonly desk: Desk,
     private readonly clock: Clock,
   ) {}
 
   async getDashboard(): Promise<DashboardDto> {
-    const assignments = await this.assignments.getAll();
-    const games = await this.games.getAll();
+    const assignments = this.desk.assignments;
+    const games = this.desk.games;
 
     const now = this.clock.now().getTime();
     const horizon = now + HORIZON_DAYS * 86_400_000;

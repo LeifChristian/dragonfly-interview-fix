@@ -1,17 +1,11 @@
 import { buildApp } from './app.js';
-import { loadSeed } from './infrastructure/seed.js';
+import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.PORT ?? 5072);
 
 async function main(): Promise<void> {
-  const { server, repositories } = await buildApp();
-
-  const counts = await loadSeed(repositories);
-  server.log.info(
-    `Loaded ${counts.games} games, ${counts.assignments} assignments and ` +
-      `${counts.officials} officials from the seed file`,
-  );
-
+  const path = process.env.DESK_DB ?? fileURLToPath(new URL('../../data/desk.sqlite', import.meta.url));
+  const { server } = await buildApp({ path });
   await server.listen({ port: PORT, host: '127.0.0.1' });
 }
 

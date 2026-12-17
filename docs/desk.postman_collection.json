@@ -1,0 +1,486 @@
+{
+  "info": {
+    "name": "Assignment Desk | Local lifecycle and conflicts",
+    "description": "Run in order once on a disposable copy of the original seed. Advances assignment-114 through Paid.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5072"
+    },
+    {
+      "key": "assignmentId",
+      "value": "assignment-114"
+    },
+    {
+      "key": "conflictId",
+      "value": "assignment-200"
+    },
+    {
+      "key": "gameId",
+      "value": "game-039"
+    },
+    {
+      "key": "beforeOffered",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Find both open offers",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/schedule",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "schedule"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Same official and overlapping start times\", () => { const rows = pm.response.json().rows; const [a,b] = ['assignmentId','conflictId'].map(k => rows.find(r => r.id === pm.collectionVariables.get(k))); pm.expect(a.stage).to.eql('Offered'); pm.expect(b.stage).to.eql('Offered'); pm.expect(a.officialId).to.eql(b.officialId); pm.expect(Math.abs(Date.parse(a.startsAt)-Date.parse(b.startsAt))).below(10800000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check the crew",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/games/{{gameId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "games",
+            "{{gameId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Game includes the assignment\", () => { pm.expect(pm.response.json().assignments.map(a => a.id)).to.include(pm.collectionVariables.get('assignmentId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Record open counts",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "dashboard"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Paid is closed\", () => { const counts = pm.response.json().openByStage; pm.expect(counts).not.to.have.property('Paid'); pm.collectionVariables.set('beforeOffered',counts.Offered); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Accept the first offer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Expected-Stage",
+            "value": "Offered"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/advance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "assignments",
+            "{{assignmentId}}",
+            "advance"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Empty response\", () => { pm.expect(pm.response.text()).to.eql(\"\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a stale retry",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Expected-Stage",
+            "value": "Offered"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/advance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "assignments",
+            "{{assignmentId}}",
+            "advance"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Stage mismatch\", () => { pm.expect(pm.response.json().message).to.include('Stage changed'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Block the overlapping offer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Expected-Stage",
+            "value": "Offered"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/assignments/{{conflictId}}/advance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "assignments",
+            "{{conflictId}}",
+            "advance"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Schedule conflict\", () => { pm.expect(pm.response.json().message).to.include('overlapping'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify rejected offer stayed open",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/assignments/{{conflictId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "assignments",
+            "{{conflictId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"No appended event\", () => { pm.expect(pm.response.json().statusHistory.map(e=>e.stage)).to.eql(['Offered']); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advance to Confirmed",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Expected-Stage",
+            "value": "Accepted"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/advance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "assignments",
+            "{{assignmentId}}",
+            "advance"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advance to Worked",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Expected-Stage",
+            "value": "Confirmed"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/advance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "assignments",
+            "{{assignmentId}}",
+            "advance"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advance to Paid",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Expected-Stage",
+            "value": "Worked"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/advance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "assignments",
+            "{{assignmentId}}",
+            "advance"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject advancement beyond Paid",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Expected-Stage",
+            "value": "Paid"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}/advance",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "assignments",
+            "{{assignmentId}}",
+            "advance"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Closed\", () => { pm.expect(pm.response.json().message).to.include('Paid'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read complete history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/assignments/{{assignmentId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "assignments",
+            "{{assignmentId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Each stage exactly once\", () => { pm.expect(pm.response.json().statusHistory.map(e=>e.stage)).to.eql(['Offered','Accepted','Confirmed','Worked','Paid']); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify open counts",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/dashboard",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "dashboard"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"One fewer offer\", () => { pm.expect(pm.response.json().openByStage.Offered).to.eql(Number(pm.collectionVariables.get('beforeOffered'))-1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read fill rate",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/fill-rate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "fill-rate"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Fourteen dates and a comparison\", () => { const rate = pm.response.json(); pm.expect(rate.daily).to.have.lengthOf(14); pm.expect(rate.keepingUp).to.be.a('boolean'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

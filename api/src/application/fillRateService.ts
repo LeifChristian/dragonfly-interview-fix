@@ -1,5 +1,5 @@
 import { toDateOnly, type Clock } from './clock.js';
-import type { AssignmentRepository } from './ports.js';
+import type { Desk } from '../infrastructure/desk.js';
 
 const WINDOW_DAYS = 14;
 
@@ -22,12 +22,12 @@ export interface FillRateDto {
  */
 export class FillRateService {
   constructor(
-    private readonly assignments: AssignmentRepository,
+    private readonly desk: Desk,
     private readonly clock: Clock,
   ) {}
 
   async getFillRate(): Promise<FillRateDto> {
-    const assignments = await this.assignments.getAll();
+    const assignments = this.desk.assignments;
     const now = this.clock.now();
 
     const days: string[] = [];

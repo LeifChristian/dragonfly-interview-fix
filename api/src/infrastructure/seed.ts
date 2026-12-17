@@ -3,7 +3,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
-import type { Repositories } from '../application/ports.js';
 import { STAGES } from '../domain/stage.js';
 
 const statusEventSchema = z.object({
@@ -65,16 +64,9 @@ const seedDocumentSchema = z.object({
 const apiRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_SEED_PATH = join(apiRoot, '..', 'data', 'schedule.seed.json');
 
-export interface SeedCounts {
-  games: number;
-  assignments: number;
-  officials: number;
-}
-
-export async function loadSeed(
-  repositories: Repositories,
+export async function readSeed(
   seedPath: string = process.env.SEED_PATH ?? DEFAULT_SEED_PATH,
-): Promise<SeedCounts> {
+) {
   const raw = await readFile(seedPath, 'utf8');
   const parsed = seedDocumentSchema.safeParse(JSON.parse(raw));
 
@@ -91,20 +83,5 @@ export async function loadSeed(
     );
   }
 
-  const doc = parsed.data;
-
-  await repositories.directory.load({
-    association: doc.association,
-    orgs: doc.orgs,
-    schools: doc.schools,
-    officials: doc.officials,
-  });
-  await repositories.games.load(doc.games);
-  await repositories.assignments.load(doc.assignments);
-
-  return {
-    games: doc.games.length,
-    assignments: doc.assignments.length,
-    officials: doc.officials.length,
-  };
+  return parsed.data;
 }
