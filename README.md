@@ -171,10 +171,18 @@ npm run dev:web
 The server initializes data/desk.sqlite once from data/schedule.seed.json.
 Set DESK_DB to another local file to start a fresh independent desk or to
 share a file between API processes on the same host. Set PORT per process.
-SEED_PATH selects a seed for a new file only. Existing files keep their
-schedule and history across restarts. The sample season is dated. Empty
-recent windows are normal. To refresh dates, run npm run seed (overwrites
-the tracked seed) and start with a new DESK_DB path.
+On first initialization only, the bundled demo moves to the current UTC date.
+The anchor is the later of the original generation date and the UTC day
+after the last recorded event. Every kickoff and history event moves by
+the same number of whole days. This preserves start times, overlaps and
+history intervals without introducing future decisions. The demo generation
+date records initialization and season years move by the anchor-year delta.
+
+The original JSON, explicit SEED_PATH imports and injected fixtures keep
+their dates. Existing databases never rebase, even after restart. They age
+naturally and may eventually show no upcoming shortages. For a current demo
+without losing changes, set DESK_DB to a new file and leave SEED_PATH unset.
+The dashboard still checks real staffing over the next 168 hours.
 
 Search by official, school, sport or assignment ID. Choose a row, review
 the official and history, then advance. The client sends X-Expected-Stage
@@ -283,9 +291,7 @@ node scripts/generate-seed.mjs --today=2026-09-16
 ```
 
 This overwrites `data/schedule.seed.json` with a deterministic dataset of
-70 games, dated relative to the reference date. **Regenerate before each
-hiring cycle** so the crew-shortage count and the fill rate still have
-signal.
+70 games, dated relative to the reference date. Regeneration is optional. It does not update an initialized database.
 
 ## Process
 

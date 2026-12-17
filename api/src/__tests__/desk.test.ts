@@ -142,3 +142,39 @@ it.each(['INSERT ON mock_receipts', 'UPDATE ON outbox'])(
       db.close();
     }
   });
+
+it('moves all demo timestamps together once and keeps edits across restarts', async () => {
+  const now = new Date('2031-01-02T12:00:00Z');
+  app = await buildApp({ path, clock: { now: () => now } });
+  expect(app.desk.directory?.generatedOn).toBe('2031-01-02');
+  expect(app.desk.directory?.seasonYear).toBe(2031);
+  const games = app.desk.games;
+  const delta = Date.parse(games[0]!.startsAt) - Date.parse(seed.games[0]!.startsAt);
+  expect(delta % 86400000).toBe(0);
+  games.forEach((g, i) => {
+    expect(Date.parse(g.startsAt) - Date.parse(seed.games[i]!.startsAt)).toBe(delta);
+  });
+  app.desk.assignments.forEach((a, i) => a.statusHistory.forEach((e, j) => {
+    expect(Date.parse(e.changedAt) - Date.parse(seed.assignments[i]!.statusHistory[j]!.changedAt)).toBe(delta);
+    expect(Date.parse(e.changedAt)).toBeLessThan(+now);
+  }));
+  const dashboard = (await app.server.inject('/api/dashboard')).json();
+  expect(dashboard.gamesShortOfCrew).toBeGreaterThan(0);
+  expect((await app.server.inject('/api/fill-rate')).json().acceptedPerDay).toBeGreaterThan(0);
+  expect((await advance('assignment-114')).statusCode).toBe(204);
+  expect((await advance('assignment-200')).statusCode).toBe(409);
+  const snapshot = app.desk.assignments;
+  await app.server.close();
+  app = await buildApp({ path, clock: { now: () => new Date('2032-03-10T00:00:00Z') } });
+  expect(app.desk.games).toEqual(games);
+  expect(app.desk.assignments).toEqual(snapshot);
+  expect(app.desk.directory?.generatedOn).toBe('2031-01-02');
+  expect((await app.server.inject('/api/dashboard')).json().gamesShortOfCrew).toBe(0);
+  expect(await readSeed()).toEqual(seed);
+});
+
+it('keeps explicitly supplied seed dates intact', async () => {
+  app = await buildApp({ path, seed, clock: { now: () => new Date('2031-01-02T00:00:00Z') } });
+  expect(app.desk.games).toEqual(seed.games);
+  expect(app.desk.assignments).toEqual(seed.assignments);
+});

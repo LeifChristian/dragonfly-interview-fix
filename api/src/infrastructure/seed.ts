@@ -43,7 +43,7 @@ const officialSchema = z.object({
 });
 
 const seedDocumentSchema = z.object({
-  generatedOn: z.string(),
+  generatedOn: z.iso.date(),
   seasonYear: z.number(),
   association: z.object({
     id: z.string(),
@@ -84,4 +84,29 @@ export async function readSeed(
   }
 
   return parsed.data;
+}
+
+/** Only the bundled demo moves. Explicit imports retain their original dates. */
+export async function initialSeed(now: Date) {
+  if (process.env.SEED_PATH !== undefined) return readSeed(process.env.SEED_PATH);
+  const seed = await readSeed(DEFAULT_SEED_PATH);
+  const day = 86_400_000;
+  const today = Math.floor(now.getTime() / day);
+  // Some generated histories extend beyond generatedOn. Keep them strictly
+  // before today's UTC midnight without compressing the schedule or history.
+  const events = seed.assignments.flatMap(a => a.statusHistory);
+  const anchor = events.reduce((latest, event) =>
+    Math.max(latest, Math.floor(Date.parse(event.changedAt) / day) + 1),
+    Math.floor(Date.parse(seed.generatedOn) / day));
+  const offset = (today - anchor) * day;
+  const shift = (value: string) => new Date(Date.parse(value) + offset).toISOString();
+  const years = now.getUTCFullYear() - new Date(anchor * day).getUTCFullYear();
+  seed.generatedOn = now.toISOString().slice(0, 10);
+  seed.seasonYear += years;
+  for (const game of seed.games) {
+    game.startsAt = shift(game.startsAt);
+    game.seasonYear += years;
+  }
+  for (const event of events) event.changedAt = shift(event.changedAt);
+  return seed;
 }

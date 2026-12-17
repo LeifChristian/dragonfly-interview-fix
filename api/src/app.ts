@@ -2,7 +2,7 @@ import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
 
 import { Desk } from './infrastructure/desk.js';
-import { readSeed } from './infrastructure/seed.js';
+import { initialSeed, type readSeed } from './infrastructure/seed.js';
 import { currentStage } from './domain/assignment.js';
 import { nextStage } from './domain/stage.js';
 import { systemClock, type Clock } from './application/clock.js';
@@ -19,7 +19,7 @@ export async function buildApp(options: AppOptions = {}) {
   const desk = new Desk(options.path ?? ':memory:');
   const clock = options.clock ?? systemClock;
   try {
-    if (!desk.initialized) desk.initialize(options.seed ?? await readSeed());
+    if (!desk.initialized) desk.initialize(options.seed ?? await initialSeed(clock.now()));
   } catch (error) {
     desk.close();
     throw error;
