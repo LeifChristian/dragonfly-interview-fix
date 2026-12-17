@@ -83,7 +83,7 @@ No database installation is required.
 From the repo root:
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 2) Run the app
@@ -93,7 +93,7 @@ npm run dev
 ```
 
 This starts the API on port 5072 and the Vite dev server on port 5173.
-Vite proxies `/api` to `http://localhost:5072`.
+Vite proxies `/api` to `http://127.0.0.1:5072`.
 
 To run one side on its own:
 
@@ -104,6 +104,21 @@ npm run dev:web
 
 The API seeds itself from `data/schedule.seed.json` on startup. You do not
 need to run a seed script.
+
+The included schedule is a dated snapshot. Empty recent windows are expected
+outside that season. To refresh demo data locally, run npm run seed before
+starting the API (overwrites the tracked schedule).
+
+POST /api/assignments/:id/advance with no body advances one step. A target
+stage or a transition past Paid returns 400, a missing ID 404, and a
+scheduling conflict 409. Success returns 204. Reload the dashboard after
+a change. Paid closes an assignment but still counts toward staffing.
+Upcoming games start in the half-open interval [now, now + 168 hours).
+
+Fill rate counts Offered and Accepted events independently over today
+through now and the preceding 13 UTC dates. Both averages include idle
+days. Keeping up means acceptances >= offers before rounding. With no
+offers the UI shows No offers. This measures throughput, not conversion.
 
 ### 3) Run tests
 

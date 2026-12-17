@@ -12,7 +12,7 @@ async function main(): Promise<void> {
       `${counts.officials} officials from the seed file`,
   );
 
-  await server.listen({ port: PORT, host: '0.0.0.0' });
+  await server.listen({ port: PORT, host: '127.0.0.1' });
 }
 
 main().catch((error) => {

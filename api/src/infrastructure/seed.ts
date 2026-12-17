@@ -4,12 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 import type { Repositories } from '../application/ports.js';
-import type { Assignment } from '../domain/assignment.js';
-import type { Game, Official } from '../domain/game.js';
+import { STAGES } from '../domain/stage.js';
 
 const statusEventSchema = z.object({
-  stage: z.enum(['Offered', 'Accepted', 'Confirmed', 'Completed', 'Paid']),
-  changedAt: z.string(),
+  stage: z.enum(STAGES),
+  changedAt: z.iso.datetime({ offset: true }),
   changedBy: z.string(),
 });
 
@@ -29,7 +28,7 @@ const gameSchema = z.object({
   sport: z.string(),
   level: z.string(),
   seasonYear: z.number(),
-  startsAt: z.string(),
+  startsAt: z.iso.datetime({ offset: true }),
   crewSize: z.number(),
   positions: z.array(z.string()),
   orgId: z.string(),
@@ -98,10 +97,10 @@ export async function loadSeed(
     association: doc.association,
     orgs: doc.orgs,
     schools: doc.schools,
-    officials: doc.officials as Official[],
+    officials: doc.officials,
   });
-  await repositories.games.load(doc.games as Game[]);
-  await repositories.assignments.load(doc.assignments as Assignment[]);
+  await repositories.games.load(doc.games);
+  await repositories.assignments.load(doc.assignments);
 
   return {
     games: doc.games.length,

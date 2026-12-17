@@ -34,7 +34,7 @@ export async function buildApp(options: AppOptions = {}): Promise<App> {
   const repositories = options.repositories ?? buildRepositories();
   const clock = options.clock ?? systemClock;
 
-  const dashboard = new DashboardService(repositories.assignments, repositories.games);
+  const dashboard = new DashboardService(repositories.assignments, repositories.games, clock);
   const fillRate = new FillRateService(repositories.assignments, clock);
   const assignments = new AssignmentService(
     repositories.assignments,
@@ -43,7 +43,7 @@ export async function buildApp(options: AppOptions = {}): Promise<App> {
   );
 
   const server = Fastify({ logger: { level: 'info' } });
-  await server.register(cors, { origin: true });
+  await server.register(cors, { origin: 'http://localhost:5173' });
 
   server.get('/api/dashboard', async () => dashboard.getDashboard());
 
@@ -77,6 +77,11 @@ export async function buildApp(options: AppOptions = {}): Promise<App> {
   server.post<{ Params: { id: string } }>(
     '/api/assignments/:id/advance',
     async (request, reply) => {
+      const body = request.body;
+      if (body !== undefined && (!body || typeof body !== 'object' ||
+          Array.isArray(body) || Object.keys(body).length > 0)) {
+        return reply.code(400).send({ message: 'Advance takes no target stage' });
+      }
       const result = await assignments.advance(request.params.id);
 
       if (result === 'NotFound') {

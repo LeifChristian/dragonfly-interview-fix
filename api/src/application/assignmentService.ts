@@ -25,14 +25,23 @@ export class AssignmentService {
     private readonly clock: Clock,
   ) {}
 
-  async advance(assignmentId: string): Promise<AdvanceResult> {
+  // One writer for this in-memory desk. Check and save must run together.
+  private pending: Promise<void> = Promise.resolve();
+
+  advance(assignmentId: string): Promise<AdvanceResult> {
+    const result = this.pending.then(() => this.advanceOne(assignmentId));
+    this.pending = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  private async advanceOne(assignmentId: string): Promise<AdvanceResult> {
     const assignment = await this.assignments.getById(assignmentId);
     if (!assignment) return 'NotFound';
 
     const next = nextStage(currentStage(assignment));
     if (next === null) return 'InvalidTransition';
 
-    if (isCommitted(next) && (await this.hasConflict(assignment))) {
+    if (next === 'Accepted' && (await this.hasConflict(assignment))) {
       return 'Conflict';
     }
 
@@ -49,7 +58,7 @@ export class AssignmentService {
   /** True when this official is already committed to an overlapping game. */
   private async hasConflict(assignment: Assignment): Promise<boolean> {
     const game = await this.games.getById(assignment.gameId);
-    if (!game) return false;
+    if (!game) throw new Error('Missing assignment game');
 
     const all = await this.assignments.getAll();
 
@@ -59,7 +68,8 @@ export class AssignmentService {
       if (!isCommitted(currentStage(other))) continue;
 
       const otherGame = await this.games.getById(other.gameId);
-      if (otherGame && overlaps(game, otherGame)) return true;
+      if (!otherGame) throw new Error('Missing committed game');
+      if (overlaps(game, otherGame)) return true;
     }
 
     return false;

@@ -11,11 +11,14 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "npm run dev --workspace=api & npm run dev --workspace=web",
+    "dev": "concurrently -k npm:dev:api npm:dev:web",
     "dev:api": "npm run dev --workspace=api",
     "dev:web": "npm run dev --workspace=web",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspace=api",
     "seed": "node scripts/generate-seed.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }

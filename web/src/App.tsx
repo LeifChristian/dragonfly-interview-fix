@@ -62,7 +62,7 @@ export function App(): JSX.Element {
       </p>
 
       <section style={card}>
-        <h2>Assignments by stage</h2>
+        <h2>Open assignments by stage</h2>
         {dashboard === null ? (
           <p>Loading…</p>
         ) : (
@@ -101,7 +101,7 @@ export function App(): JSX.Element {
             </div>
             <div style={{ ...row, borderBottom: 'none' }}>
               <span>Keeping up</span>
-              <strong>{fillRate.keepingUp ? 'Yes' : 'No'}</strong>
+              <strong>{fillRate.offeredPerDay === 0 ? 'No offers' : fillRate.keepingUp ? 'Yes' : 'No'}</strong>
             </div>
           </div>
         )}

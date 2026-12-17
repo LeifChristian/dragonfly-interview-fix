@@ -45,7 +45,9 @@ export class FillRateService {
 
     for (const assignment of assignments) {
       for (const event of assignment.statusHistory) {
-        const day = event.changedAt.slice(0, 10);
+        const timestamp = new Date(event.changedAt);
+        if (timestamp > now) continue;
+        const day = toDateOnly(timestamp);
         if (day < firstDay || day > lastDay) continue;
 
         if (event.stage === 'Accepted') {
